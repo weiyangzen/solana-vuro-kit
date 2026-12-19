@@ -1,0 +1,31 @@
+{
+  "address": "VuroEscrow111111111111111111111111111111111",
+  "metadata": {
+    "name": "solana_vuro_escrow",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Deterministic Anchor-compatible Solana Bounty Escrow & Vuro v1.5 Wasm32/.d.ts SDK"
+  },
+  "instructions": [
+    {
+      "name": "init_escrow",
+      "accounts": [
+        { "name": "escrow_pda", "writable": true, "pda": { "seeds": ["escrow_v1", "sponsor", "bounty_id"] } },
+        { "name": "sponsor", "writable": true, "signer": true },
+        { "name": "mint_usdc", "writable": false, "signer": false }
+      ],
+      "args": [
+        { "name": "bounty_id", "type": "u64" },
+        { "name": "amount_usdc_micro", "type": "u64" },
+        { "name": "deadline_utc_s", "type": "u64" },
+        { "name": "bps_fee", "type": "u32" },
+        { "name": "wire_tag", "type": "u32" }
+      ]
+    },
+    { "name": "submit_work", "args": [{ "name": "submission_hash", "type": { "array": ["u8", 32] } }] },
+    { "name": "approve_settle", "args": [] },
+    { "name": "cancel_expired", "args": [] },
+    { "name": "raise_dispute", "args": [] },
+    { "name": "resolve_dispute", "args": [] }
+  ]
+}

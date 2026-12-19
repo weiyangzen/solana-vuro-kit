@@ -1,0 +1,11 @@
+.DS_Store
+target/
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.pem
+*.key
+*-keypair.json
+.env

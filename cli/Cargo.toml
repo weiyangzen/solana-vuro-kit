@@ -1,0 +1,13 @@
+[package]
+name = "solana_vuro_cli"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+solana_vuro_escrow = { path = "../program" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

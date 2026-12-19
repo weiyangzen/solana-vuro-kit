@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+module solana::escrow_math;
+
+// Stable Open-Vuro v1.5.0 (Apache-2.0, Ring-0) kernel for Solana Anchor Bounty Escrow.
+// Compiled once to:
+//   1. ISO C11 (-O3) linked into native Rust program & CLI verification engine
+//   2. Tier C1 Wasm32 + TypeScript `.d.ts` facade + VRB2 envelope for client SDK interop
+
+// Overflow-safe u64 fee calculation in basis points (0..=10000).
+// Proven safe even for amount == u64::MAX because (amount / 10000) * bps + ((amount % 10000) * bps) / 10000 never overflows.
+fn compute_fee_u64(amount: u64, bps_fee: u64) -> u64 effect(pure)
+    pre(bps_fee <= 10000u64)
+{
+    let q: u64 = amount / 10000u64;
+    let r: u64 = amount % 10000u64;
+    return q * bps_fee + (r * bps_fee) / 10000u64;
+}
+
+fn compute_net_payout_u64(amount: u64, bps_fee: u64) -> u64 effect(pure)
+    pre(bps_fee <= 10000u64)
+{
+    let fee: u64 = compute_fee_u64(amount, bps_fee);
+    return amount - fee;
+}
+
+// Deterministic FNV-1a 32-bit wire integrity tag binding Anchor discriminator, amount, deadline, and fee bps.
+fn compute_wire_tag(
+    disc_lo: u32,
+    disc_hi: u32,
+    amount_lo: u32,
+    amount_hi: u32,
+    deadline_lo: u32,
+    deadline_hi: u32,
+    bps_fee: u32,
+) -> u32 effect(pure)
+    pre(bps_fee <= 10000u32)
+{
+    let mut h: u32 = 0x811C9DC5u32;
+    h = (h ^ disc_lo) * 0x01000193u32;
+    h = (h ^ disc_hi) * 0x01000193u32;
+    h = (h ^ amount_lo) * 0x01000193u32;
+    h = (h ^ amount_hi) * 0x01000193u32;
+    h = (h ^ deadline_lo) * 0x01000193u32;
+    h = (h ^ deadline_hi) * 0x01000193u32;
+    h = (h ^ bps_fee) * 0x01000193u32;
+    return h ^ (h >> 16u32);
+}
+
+// Pure deterministic Bounty Escrow State Machine Transition Validator.
+// States: 0=Uninit, 1=Funded, 2=Submitted, 3=Settled, 4=Cancelled, 5=Disputed
+// Actions: 0=InitFund, 1=SubmitWork, 2=ApproveSettle, 3=CancelExpired, 4=RaiseDispute, 5=ResolveDispute
+// Returns: next_state (1..=5) on valid transition, or 0xFFFFFFFFu32 on rejected transition.
+fn validate_escrow_transition(
+    cur_state: u32,
+    action: u32,
+    is_sponsor_signer: u32,
+    is_builder_signer: u32,
+    is_arbiter_signer: u32,
+    now_utc: u64,
+    deadline_utc: u64,
+    amount: u64,
+) -> u32 effect(pure) {
+    if action == 0u32 {
+        // InitFund: Uninit -> Funded (sponsor signs, amount > 0, deadline in future)
+        if cur_state == 0u32 && is_sponsor_signer != 0u32 && amount > 0u64 && deadline_utc > now_utc {
+            return 1u32;
+        }
+        return 0xFFFFFFFFu32;
+    } else if action == 1u32 {
+        // SubmitWork: Funded -> Submitted (builder signs before deadline)
+        if cur_state == 1u32 && is_builder_signer != 0u32 && now_utc <= deadline_utc {
+            return 2u32;
+        }
+        return 0xFFFFFFFFu32;
+    } else if action == 2u32 {
+        // ApproveSettle: Submitted -> Settled (sponsor signs)
+        if cur_state == 2u32 && is_sponsor_signer != 0u32 {
+            return 3u32;
+        }
+        return 0xFFFFFFFFu32;
+    } else if action == 3u32 {
+        // CancelExpired: Funded -> Cancelled (sponsor signs strictly AFTER deadline)
+        if cur_state == 1u32 && is_sponsor_signer != 0u32 && now_utc > deadline_utc {
+            return 4u32;
+        }
+        return 0xFFFFFFFFu32;
+    } else if action == 4u32 {
+        // RaiseDispute: Submitted -> Disputed (sponsor OR builder signs)
+        if cur_state == 2u32 && (is_sponsor_signer != 0u32 || is_builder_signer != 0u32) {
+            return 5u32;
+        }
+        return 0xFFFFFFFFu32;
+    } else if action == 5u32 {
+        // ResolveDispute: Disputed -> Settled (arbiter signs)
+        if cur_state == 5u32 && is_arbiter_signer != 0u32 {
+            return 3u32;
+        }
+        return 0xFFFFFFFFu32;
+    }
+    return 0xFFFFFFFFu32;
+}
