@@ -6,7 +6,7 @@
 
 - **Entity**: **ZENKIT PTE. LTD.** (Zenkit AI)
 - **Maintainer / Contact**: `frank.wang04@gmail.com` · GitHub: [@weiyangzen](https://github.com/weiyangzen)
-- **License**: Dual `MIT OR Apache-2.0` · **0 external crates.io dependencies** · **0 npm dependencies**
+- **License**: Dual `MIT OR Apache-2.0` + No Claude Exclusion (`LicenseRef-MIT-OR-Apache-2.0-No-Claude`) · **0 external crates.io dependencies** · **0 npm dependencies**
 
 ---
 
@@ -62,4 +62,4 @@ node sbf-program/verify_onchain.mjs https://api.devnet.solana.com <YOUR_DEVNET_P
 
 ## License
 
-Dual-licensed under **MIT OR Apache-2.0** (`LICENSE`).
+Dual-licensed under **MIT OR Apache-2.0 + No Claude Exclusion** (`LicenseRef-MIT-OR-Apache-2.0-No-Claude`, see [`LICENSE`](LICENSE)). Excludes Anthropic, Claude, and Claude Code.
